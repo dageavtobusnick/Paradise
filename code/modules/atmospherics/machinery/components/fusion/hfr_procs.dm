@@ -38,7 +38,7 @@
 			corners |= object
 			continue
 
-		if(get_step(object,REVERSE_DIR(object.dir)) != loc)
+		if(get_step(object, REVERSE_DIR(object.dir)) != loc)
 			. = FALSE
 
 		if(istype(object,/obj/machinery/hypertorus/interface))
@@ -162,14 +162,26 @@
 		corners = list()
 	QDEL_NULL(soundloop)
 
+/obj/machinery/atmospherics/components/unary/hypertorus/core/proc/assert_gases()
+	//Assert the gases that will be used/created during the process
+
+	internal_fusion.assert_gas(/datum/gas/antinoblium)
+
+	moderator_internal.assert_gases(arglist(GLOB.meta_gas_info[META_GAS_ID]))
+
+	if(!selected_fuel)
+		return
+
+	internal_fusion.assert_gases(arglist(selected_fuel.requirements | selected_fuel.primary_products))
+
 /**
  * Updates all related pipenets from all connected components
  */
 /obj/machinery/atmospherics/components/unary/hypertorus/core/proc/update_pipenets()
-	parent?.update = TRUE
-	linked_input.parent?.update = TRUE
-	linked_output.parent?.update = TRUE
-	linked_moderator.parent?.update = TRUE
+	update_parents()
+	linked_input.update_parents()
+	linked_output.update_parents()
+	linked_moderator.update_parents()
 
 /obj/machinery/atmospherics/components/unary/hypertorus/core/proc/update_temperature_status(seconds_per_tick)
 	fusion_temperature_archived = fusion_temperature
@@ -177,9 +189,9 @@
 	moderator_temperature_archived = moderator_temperature
 	moderator_temperature = moderator_internal.temperature()
 	coolant_temperature_archived = coolant_temperature
-	coolant_temperature = air_contents.temperature()
+	coolant_temperature = airs[1].temperature()
 	output_temperature_archived = output_temperature
-	output_temperature = linked_output.air_contents.temperature()
+	output_temperature = linked_output.airs[1].temperature()
 	temperature_period = seconds_per_tick
 
 	//Set the power level of the fusion process
@@ -238,16 +250,16 @@
  * Check the power use of the machine, return TRUE if there is enough power in the powernet
  */
 /obj/machinery/atmospherics/components/unary/hypertorus/core/proc/check_power_use()
-	if(stat & (NOPOWER|BROKEN))
+	if(machine_stat & (NOPOWER|BROKEN))
 		return FALSE
 	if(use_power == ACTIVE_POWER_USE)
-		active_power_usage = (power_level + 1) * MIN_POWER_USAGE //Max around 350 KW
+		update_mode_power_usage(ACTIVE_POWER_USE, (power_level + 1) * MIN_POWER_USAGE) //Max around 350 KW
 
 	return TRUE
 
 ///Checks if the gases in the input are the ones needed by the recipe
 /obj/machinery/atmospherics/components/unary/hypertorus/core/proc/check_gas_requirements()
-	var/datum/gas_mixture/contents = linked_input.air_contents
+	var/datum/gas_mixture/contents = linked_input.airs[1]
 	for(var/gas_type in selected_fuel.requirements)
 		if(!contents.moles[gas_type])
 			return FALSE
@@ -256,7 +268,9 @@
 ///Removes the gases from the internal gasmix when the recipe is changed
 /obj/machinery/atmospherics/components/unary/hypertorus/core/proc/dump_gases()
 	var/datum/gas_mixture/remove = internal_fusion.remove(internal_fusion.total_moles())
-	linked_output.air_contents.merge(remove)
+	linked_output.airs[1].merge(remove)
+	internal_fusion.garbage_collect()
+	linked_input.airs[1].garbage_collect()
 
 /**
  * Called by alarm() in this file
@@ -444,6 +458,7 @@
 		source = src,
 		title = "Meltdown Incoming",
 		ghost_sound = 'sound/machines/warning-buzzer.ogg',
+		//notify_volume = 75,
 	)
 
 	for(var/i in HYPERTORUS_COUNTDOWN_TIME to 0 step -10)
@@ -553,7 +568,7 @@
 		remove_fusion = internal_fusion.remove_ratio(0.2)
 		var/datum/gas_mixture/remove
 		for(var/i in 1 to gas_pockets)
-			remove = remove_fusion.remove_ratio(1 / gas_pockets)
+			remove = remove_fusion.remove_ratio(1/gas_pockets)
 			var/turf/local = pick(around_turfs)
 			local.blind_release_air(remove)
 		location.blind_release_air(internal_fusion)
@@ -562,7 +577,7 @@
 		remove_moderator = moderator_internal.remove_ratio(0.2)
 		var/datum/gas_mixture/remove
 		for(var/i in 1 to gas_pockets)
-			remove = remove_moderator.remove_ratio(1/gas_pockets)
+			remove = remove_moderator.remove_ratio(1 / gas_pockets)
 			var/turf/local = pick(around_turfs)
 			local.blind_release_air(remove)
 		location.blind_release_air(moderator_internal)
@@ -576,13 +591,14 @@
 		flash_range = flash_explosion,
 		adminlog = TRUE,
 		ignorecap = TRUE
-		)
+	)
 
 	if(rad_pulse)
 		radiation_pulse(
 			source = loc,
 			max_range = rad_pulse_size,
 			threshold = 0.05,
+			//can_propogate = TRUE,
 		)
 
 	if(em_pulse)
@@ -590,6 +606,7 @@
 			epicenter = loc,
 			heavy_range = critical ? emp_heavy_size * 2 : emp_heavy_size,
 			light_range = critical ? emp_light_size * 2 : emp_heavy_size,
+			//emp_source = src
 		)
 
 	qdel(src)

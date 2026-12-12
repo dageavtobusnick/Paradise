@@ -28,7 +28,7 @@
 	context[SCREENTIP_CONTEXT_ALT_LMB] = "Maximize target temperature"
 	return CONTEXTUAL_SCREENTIP_SET
 
-/obj/machinery/atmospherics/components/binary/temperature_gate/click_ctrl(mob/user)
+/obj/machinery/atmospherics/components/binary/temperature_gate/CtrlClick(mob/living/user)
 	if(is_operational)
 		set_on(!on)
 		balloon_alert(user, "turned [on ? "on" : "off"]")
@@ -96,7 +96,7 @@
 /obj/machinery/atmospherics/components/binary/temperature_gate/relaymove(mob/living/user, direction)
 	if(!on || direction != dir)
 		return
-	. = ..()
+	return ..()
 
 /obj/machinery/atmospherics/components/binary/temperature_gate/ui_interact(mob/user, datum/tgui/ui)
 	ui = SStgui.try_update_ui(user, src, ui)

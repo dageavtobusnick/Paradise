@@ -115,6 +115,20 @@
 				investigate_log("was set to [heat_transfer_rate]% by [key_name(usr)]", INVESTIGATE_ATMOS)
 	update_appearance(UPDATE_ICON)
 
+/obj/machinery/atmospherics/components/binary/temperature_pump/attack_hand(mob/user)
+	if(..())
+		return
+
+	if(!allowed(user))
+		to_chat(user, span_alert("Access denied."))
+		return
+
+	add_fingerprint(user)
+	ui_interact(user)
+
+/obj/machinery/atmospherics/components/binary/temperature_pump/attack_ghost(mob/user)
+	ui_interact(user)
+
 //mapping
 
 /obj/machinery/atmospherics/components/binary/temperature_pump/layer2

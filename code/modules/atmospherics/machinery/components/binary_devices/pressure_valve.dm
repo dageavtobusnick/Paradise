@@ -119,6 +119,20 @@
 		to_chat(user, span_warning("You cannot unwrench [src], turn it off first!"))
 		return FALSE
 
+/obj/machinery/atmospherics/components/binary/pressure_valve/attack_hand(mob/user)
+	if(..())
+		return
+
+	if(!allowed(user))
+		to_chat(user, span_alert("Access denied."))
+		return
+
+	add_fingerprint(user)
+	ui_interact(user)
+
+/obj/machinery/atmospherics/components/binary/pressure_valve/attack_ghost(mob/user)
+	ui_interact(user)
+
 /obj/machinery/atmospherics/components/binary/pressure_valve/layer2
 	piping_layer = 2
 	icon_state= "pvalve_map-2"
